@@ -1,0 +1,14 @@
+{
+  "booklet": {
+    "edition": "c9c24f281ed02907fde86eecc8aa7fe11231a1393554f812ba9f4d9397b3c5de",
+    "sha256": "a0e7b7974ce652d599fa2afe655590386329d2eb9d0444453113afb601e6d826",
+    "pages": 37,
+    "links": 220
+  },
+  "practice": {
+    "edition": "aa6c16fe5c4f7ff157d923b16b23e16c4425e3bcd45238626eec52222b6eb323",
+    "sha256": "e2dce1c2c3bc2f6dd606b13eb1b2f39d827064b816b915824212d2a73b19495c",
+    "pages": 37,
+    "links": 220
+  }
+}

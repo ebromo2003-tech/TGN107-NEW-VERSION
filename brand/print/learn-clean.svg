@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 120">
+<defs>
+ <linearGradient id="blue" x2=".8" y2="1"><stop stop-color="#12aee1"/><stop offset="1" stop-color="#005196"/></linearGradient>
+ <linearGradient id="gold" x2=".9" y2="1"><stop stop-color="#ffe268"/><stop offset="1" stop-color="#ffb715"/></linearGradient>
+</defs>
+<path d="M6 23l12 3M15 9l9 10M32 5v11" stroke="#ffc328" stroke-width="5.5" stroke-linecap="round"/>
+<rect x="27" y="32" width="118" height="76" rx="19" fill="#e4f3fa"/>
+<g transform="rotate(-4 70 60)">
+ <rect x="26" y="25" width="99" height="75" rx="10" fill="url(#blue)"/>
+ <path fill="white" d="M32 42h87v47q0 5-5 5H37q-5 0-5-5Z"/>
+ <g fill="white"><circle cx="36" cy="34" r="2"/><circle cx="43" cy="34" r="2"/><circle cx="50" cy="34" r="2"/></g>
+ <path d="M57 56 46 65l11 9m15-21-9 25m15-22 11 9-11 9" fill="none" stroke="url(#blue)" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g stroke="white" stroke-width="2" stroke-linejoin="round">
+ <path d="M103 72v-6q0-10 10-10h11q10 0 10 10v13q0 8-9 8h-12q-10 0-10 10v6h-4q-10 0-10-15 0-13 10-13h18v-3Z" fill="url(#blue)"/>
+ <path d="M136 72h4q11 0 11 14 0 15-11 15h-18v2h14v4q0 10-10 10h-11q-10 0-10-10v-9q0-9 9-9h12q10 0 10-10Z" fill="url(#gold)"/>
+</g>
+<g fill="white"><circle cx="111" cy="64" r="2.6"/><circle cx="128" cy="110" r="2.6"/></g></svg>

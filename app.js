@@ -1,0 +1,685 @@
+const main = document.getElementById('main');
+const nav = document.getElementById('navigation');
+const menu = document.querySelector('.menu-toggle');
+const dialog = document.getElementById('confirm-dialog');
+const storageMessage = document.getElementById('storage-message');
+function storageStatus(warning = '') {
+  storageMessage.parentElement.classList.toggle('storage-warning', Boolean(warning));
+  const message = warning || 'تقدّمك محفوظ على هذا الجهاز.';
+  if (storageMessage.textContent !== message) storageMessage.textContent = message;
+}
+let progress = newProgress();
+try {
+  progress = cleanProgress(JSON.parse(localStorage.getItem(storageKey)));
+} catch (error) {
+  storageStatus(error instanceof SyntaxError
+    ? 'تعذّرت قراءة التقدّم السابق. يمكنك البدء من جديد.'
+    : 'التخزين غير متاح. يبقى تقدّمك محفوظًا أثناء فتح الصفحة.');
+}
+
+const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
+}[char]));
+const rich = value => formatLessonText(value, escapeHTML);
+const digits = value => escapeHTML(value).padStart(2, '0');
+const bookLock = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>';
+const communityURL = 'https://chat.whatsapp.com/J7XzjPqa9M46z1OTnnagK7';
+const lessonLink = id => '#lesson/' + id;
+const questionLink = (id, position) => '#paper/' + id + '/' + position;
+const cleanPath = path => path.split('/').map(encodeURIComponent).join('/');
+const link = (href, label, style = 'soft', arrow = '←') =>
+  `<a class="button button-${style}" href="${escapeHTML(href)}">${escapeHTML(label)}${arrow ? `<span class="button-arrow" aria-hidden="true">${arrow}</span>` : ''}</a>`;
+const crumb = (where, label) => `<a class="back-link" href="${where}">→ ${label}</a>`;
+const codeBlock = (code, label = 'Python') => code
+  ? `<figure class="code"><figcaption><i aria-hidden="true"></i><button type="button" data-copy>نسخ الكود</button><span>${escapeHTML(label)}</span></figcaption><pre tabindex="0" dir="ltr"><code>${pythonMarkup(code)}</code></pre></figure>` : '';
+const output = text => /[\u0600-\u06ff]/.test(text)
+  ? `<pre class="output output-ar" tabindex="0" dir="rtl">${escapeHTML(text)}</pre>`
+  : `<pre class="output" tabindex="0" dir="ltr">${escapeHTML(text)}</pre>`;
+const save = () => {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(progress));
+    storageStatus();
+  } catch {
+    storageStatus('التخزين غير متاح. يبقى تقدّمك محفوظًا أثناء فتح الصفحة.');
+  }
+};
+const firstPending = () => coreLessons.find(item => !progress.completed.includes(item.id));
+const continueLesson = () => progress.last && !supportIds.has(progress.last) && !progress.completed.includes(progress.last)
+  ? progress.last : firstPending()?.id ?? coreLessons[0].id;
+const startLink = () => firstPending() ? lessonLink(continueLesson()) : '#practice';
+const startLabel = () => !firstPending() ? 'اختبر فهمك' : progress.last || progress.completed.length ? 'تابع التعلّم' : 'ابدأ التعلّم';
+const unitState = id => {
+  const list = coreLessons.filter(item => item.unit === id);
+  return {list, completed: list.filter(item => progress.completed.includes(item.id)).length};
+};
+
+function sectionHead(kicker, title, description = '') {
+  return `<header class="section-head"><p class="eyebrow">${kicker}</p><h1>${title}</h1>${description ? `<p class="lead">${description}</p>` : ''}</header>`;
+}
+
+let invitesShown = false;
+let clearInvites = () => {};
+function invites() {
+  if (invitesShown || innerHeight < 500) return '';
+  const cards = [
+    ['lessons','#lessons','الشروح المرئية','شاهد الدروس','<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M8 5 19 12 8 19Z"/></svg>'],
+    ['community',communityURL,'مجتمع تقن','انضم عبر واتساب','<img src="brand/whatsapp.svg" width="28" height="28" alt="">'],
+  ];
+  return `<aside class="invites" hidden aria-label="روابط سريعة">${cards.filter(([id]) => !progress.dismissed.includes(id))
+    .map(([id,url,title,description,symbol]) => `<div><a href="${url}" ${id === 'community' ? 'target="_blank" rel="noopener"' : ''}>
+    <span aria-hidden="true">${symbol}</span><strong>${title}</strong><small>${description} <b aria-hidden="true">↗</b></small></a>
+    <button type="button" data-dismiss="${id}" aria-label="إخفاء إشعار ${title}"><svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+    <circle cx="20" cy="20" r="15" stroke="#deebe3"/><circle class="countdown" cx="20" cy="20" r="15" pathLength="100" stroke-dasharray="100" stroke="#26967f" transform="rotate(-90 20 20)"/>
+    <path stroke="currentColor" stroke-width="1.5" d="M16 16 24 24M24 16 16 24"/></svg></button></div>`).join('')}</aside>`;
+}
+
+function scheduleInvites() {
+  const stack = document.querySelector('.invites');
+  if (!stack?.childElementCount) return;
+  const events = new AbortController();
+  const options = {signal:events.signal};
+  const show = setTimeout(() => {
+    if (document.hidden || document.querySelector('dialog[open]') || nav.hasAttribute('data-open') || window.scrollY > 60) return clearInvites();
+    invitesShown = true;
+    stack.hidden = false;
+  }, 350);
+  const expiry = setTimeout(() => {
+    if (stack.matches(':focus-within,:hover')) {
+      const leave = () => { if (!stack.matches(':focus-within,:hover')) clearInvites(); };
+      stack.addEventListener('pointerleave',leave,options);
+      stack.addEventListener('focusout',()=>queueMicrotask(leave),options);
+    } else clearInvites();
+  }, 24350);
+  clearInvites = () => {
+    clearTimeout(show);
+    clearTimeout(expiry);
+    events.abort();
+    if (stack.contains(document.activeElement)) document.querySelector('.brand').focus({preventScroll:true});
+    stack.remove();
+    clearInvites = () => {};
+  };
+  document.addEventListener('visibilitychange', () => {if (document.hidden) clearInvites();},options);
+  window.addEventListener('scroll', () => {if (scrollY > 60) clearInvites();},options);
+  document.addEventListener('keydown',event=>{if(event.key==='Escape') clearInvites();},options);
+  document.addEventListener('pointerdown',event=>{if (!stack.contains(event.target)) clearInvites();},options);
+  stack.addEventListener('click',event=>{ if(event.target.closest('a')) setTimeout(clearInvites,0); },options);
+}
+
+function home() {
+  const questions = examIndex.get(practice.id);
+  const draft = progress.drafts.practice;
+  return `<section class="hero" aria-labelledby="hero-title">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <div class="hero-mark"><img src="brand/symbol.webp" alt="" width="62" height="73"><span>البرمجة بلغة البايثون</span></div>
+        <div class="course-mark"><h1 id="hero-title">تقن <bdi>107</bdi></h1></div>
+        <p class="hero-subtitle">مذكرة الفصل الأول</p>
+        <div class="brand-bars" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p class="credit">إعداد: إبراهيم علي</p>
+        <p class="country">مملكة البحرين <span class="flag-bh" aria-hidden="true"></span></p>
+        <div class="actions">${link(startLink(),startLabel(),'yellow')}${link('#catalog','استكشف المحتوى','soft','↓')}</div>
+      </div>
+      <div class="hero-progress">${progressPanel()}</div>
+    </div>
+  </section>
+  ${invites()}
+  ${homeIndex()}
+  <section class="teaser section" aria-labelledby="teaser-title">
+    <div><p class="eyebrow">جرّب قبل ما تبدأ</p><h2 id="teaser-title">أين نضع سطر الطباعة؟</h2><p>نجمع 2 و5 و8. جرّب نقل الطباعة خطوة إلى اليمين.</p>${link('#lesson/trace','افهم الفرق بالتجربة','yellow')}</div>
+    ${loopDemo()}
+  </section>
+  <section class="exam-banner" aria-labelledby="exam-heading"><div class="section split">
+    <div><p class="eyebrow">02 / الامتحانات السابقة</p><h2 id="exam-heading">جرّب تحلّها<br>قبل ما تشوف الحل.</h2><p>ورقتان من العام الدراسي 2025/2026 مع شرح طريقة الحل بعد التسليم.</p>${link('#exams','افتح أوراق الأسئلة','yellow')}</div>
+    <div class="banner-metric"><bdi>${papers.reduce((n,p)=>n+flatten(p).length,0)}</bdi><span>جزءًا من ورقتَي الامتحان</span></div>
+  </div></section>
+  <section class="practice-strip" aria-labelledby="practice-heading">
+    <div class="section quick-grid">
+      <div class="quick-practice">
+        <p class="eyebrow">اختبار تجريبي</p>
+        <h2 id="practice-heading">اختبر فهمك</h2>
+        <p><bdi>${questions.length}</bdi> سؤالًا · <bdi>${totalMarks(questions)}</bdi> درجة</p>
+        ${link(draft ? questionLink(practice.id,draft.position) : '#practice',draft ? 'أكمل الاختبار' : 'ابدأ الاختبار','yellow')}
+      </div>
+      <figure class="book-reference">
+        <div class="book-thumb"><img src="brand/book-cover.webp" width="222" height="315" loading="lazy" alt="غلاف مذكرة تقن 107"></div>
+        <figcaption>
+          <strong>المذكرة الأصلية</strong>
+          <button type="button" class="button button-soft" data-edition="booklet" aria-haspopup="dialog" aria-label="افتح المرجع مع الحلول برمز الوصول">افتح المرجع ${bookLock}</button>
+          <button type="button" class="workbook-link" data-edition="practice" aria-haspopup="dialog" aria-label="نسخة التدريب بدون حلول برمز الوصول">نسخة التدريب ${bookLock}</button>
+        </figcaption>
+      </figure>
+    </div>
+  </section>`;
+}
+
+function loopDemo(){
+ return `<div class="teaser-demo" data-mode="out"><p>متى يظهر المجموع؟</p><div class="letter-run" dir="ltr"><span>2</span><span>5</span><span>8</span></div><div class="segmented" role="group" aria-label="مكان الطباعة"><button type="button" data-demo="out" aria-pressed="true">بعد الحلقة</button><button type="button" data-demo="in" aria-pressed="false">داخل الحلقة</button></div><div id="demo-output" aria-live="polite">${demoContent('out')}</div></div>`
+}
+function demoContent(mode){
+ return output(mode==='out'?'15':'2\n7\n15')+'<p>'+(mode==='out'?'نطبع المجموع بعد إضافة آخر قيمة.':'نطبع بعد كل إضافة فتظهر ثلاثة أسطر.')+'</p>';
+}
+
+const flowVisual = `<figure class="flow-visual" aria-label="خريطة قرار النجاح" data-branch="yes">
+  <figcaption data-lab="flow"><label>غيّر الدرجة <input type="number" min="0" max="100" step="any" value="50"></label></figcaption>
+  <span class="flow-terminal">ابدأ</span><i aria-hidden="true">↓</i><span class="flow-io">اقرأ الدرجة</span><i aria-hidden="true">↓</i>
+  <strong class="flow-decision"><bdi dir="ltr">score &gt;= 50?</bdi></strong>
+  <div class="flow-branches"><div><small>نعم ↓</small><span class="flow-io">اطبع Pass</span></div><div><small>لا ↓</small><span class="flow-io">اطبع Try again</span></div></div>
+  <i aria-hidden="true">↓</i><span class="flow-terminal">انتهِ</span>
+  <p class="lab-result" id="lab-result" role="status">عند 50 يتحقّق الشرط لأن المساواة مقبولة. يُطبع Pass.</p>
+</figure>`;
+
+function learningLab(id) {
+  if(id==='lists')return listLab();
+  if(id==='io')return inputLab();
+  if(id==='numeric')return roundingLab();
+  if(id==='trace')return loopDemo();
+  if(id==='for-loop') return `<section class="panel learning-lab"><h2>ابنِ النطاق</h2>
+    <p>غيّر البداية والنهاية والخطوة. توقّف قبل بلوغ الحدّ النهائي أو تجاوزه.</p>
+    <div class="lab-controls" data-lab="range"><label>البداية<input type="number" min="-99" max="99" step="1" value="5"></label>
+    <label>النهاية المستبعدة<input type="number" min="-99" max="99" step="1" value="20"></label>
+    <label>الخطوة<input type="number" min="-20" max="20" step="1" value="5"></label></div>
+    <p class="lab-result" id="lab-result" role="status"><bdi dir="ltr">5, 10, 15</bdi></p></section>`;
+  return '';
+}
+
+function updateLab(controls) {
+  const inputs = [...controls.querySelectorAll('input')];
+  const target = document.getElementById('lab-result');
+  if (inputs.some(input => input.value === '' || !input.validity.valid)) {
+    if(controls.dataset.lab==='flow') controls.parentElement.dataset.branch = '';
+    target.textContent = 'أدخل قيمًا ضمن حدود الحقول.';
+    return;
+  }
+  const [first, second, step] = inputs.map(input => input.valueAsNumber);
+  if (controls.dataset.lab === 'flow') {
+    controls.parentElement.dataset.branch = first>=50?'yes':'no';
+    target.textContent = first === 50 ? 'عند 50 يتحقّق الشرط لأن المساواة مقبولة. يُطبع Pass.'
+      : first>50 ? `الدرجة ${first} أكبر من 50. يُطبع Pass.` : `الدرجة ${first} أصغر من 50. يُطبع Try again.`;
+    return;
+  }
+
+  if (step === 0) {
+    target.textContent = 'اختر خطوة غير صفرية. القيمة 0 تسبب ValueError.';
+    return;
+  }
+  const values = [];
+  for (let n = first; step > 0 ? n < second : n > second; n += step) values.push(n);
+  target.innerHTML = values.length ? `<bdi dir="ltr">${values.join(', ')}</bdi>` : 'النطاق فارغ. غيّر اتجاه الخطوة أو الحدود.';
+}
+
+function lessonPage(item) {
+  const [prompt, options] = item.check;
+  const optional = supportIds.has(item.id);
+  const path = optional ? supportLessons : coreLessons;
+  const index = path.indexOf(item);
+  const [,, short] = units.find(unit => unit[0] === item.unit);
+  const peerLessons = optional ? supportLessons : unitState(item.unit).list;
+  const connections = papers.flatMap(paper => examIndex.get(paper.id).flatMap((question, position) =>
+    question.lessonId === item.id || moreQuestions[item.id]?.includes(question.id) ? [{paper, question, position}] : []));
+  return `<article class="section subpage lesson-shell">
+    <aside class="lesson-toc">
+      ${crumb('#catalog/' + (optional ? 'support' : item.unit), 'فهرس المقرر')}
+      <details ${matchMedia('(min-width:821px)').matches ? 'open' : ''}><summary>${optional ? 'مراجعة إضافية' : 'في هذه الوحدة'}</summary>
+        <nav aria-label="دروس الوحدة">${peerLessons.map((peer, position) => `<a href="${lessonLink(peer.id)}" ${peer.id === item.id ? 'aria-current="page"' : ''}><bdi>${position + 1}</bdi> ${escapeHTML(peer.title)}</a>`).join('')}</nav>
+      </details>
+    </aside>
+    <div class="lesson-page">
+    ${sectionHead(optional ? 'مراجعة إضافية' : `${digits(index + 1)} / ${short}`, escapeHTML(item.title), escapeHTML(item.goal))}
+    ${libraryLink(item)}
+    ${focusLine(item.id)}
+    <nav class="lesson-steps" aria-label="أقسام الدرس">
+      ${[['concept','افهم الفكرة'],['example','جرّب المثال'],['check','تحقّق من فهمك']].map(([key,text],i)=>`<button type="button" data-jump="${key}-heading" aria-controls="${key}-heading" ${i===0?'aria-current="step"':''}><b aria-hidden="true">${i+1}</b>${text}</button>`).join('')}
+    </nav>
+    <section aria-labelledby="concept-heading"><h2 id="concept-heading">افهم الفكرة</h2>
+      ${diagram(item.id)}
+      <dl class="concept-grid">${item.concepts.slice(0,2).map(([title, text]) => `<div class="panel concept"><dt>${title}</dt><dd>${rich(text)}</dd></div>`).join('')}</dl>
+      ${item.concepts.length > 2 ? `<details class="more"><summary>${item.concepts.slice(2).map(([title]) => escapeHTML(title)).join(' · ')}</summary>
+        <dl>${item.concepts.slice(2).map(([title,text]) => `<div><dt>${title}</dt><dd>${rich(text)}</dd></div>`).join('')}</dl></details>` : ''}
+    </section>
+    ${item.id === 'flow' ? flowVisual : ''}
+    <section class="lesson-example panel" aria-labelledby="example-heading">
+      <h2 id="example-heading">${item.example ? 'جرّب المثال' : 'جرّب الموقف'}</h2>
+      <div class="${item.example ? 'example-grid' : ''}">
+        ${item.example ? `<div>${codeBlock(item.example.code)}${item.example.input ? `<p>المدخلات</p>${output(item.example.input.trimEnd())}` : ''}
+        <details><summary>اكشف المخرجات</summary>${output(item.example.output)}</details></div>` : ''}
+        <div class="walkthrough"><p>تتبّع المثال خطوة بخطوة</p>
+          <div class="segmented trace-buttons" role="group" aria-label="خطوات التتبّع">${item.trace.map(([name], position) => `<button type="button" data-step="${position}" aria-pressed="${position === 0}">${escapeHTML(name)}</button>`).join('')}</div>
+          <p class="step-content" id="step-content" aria-live="polite">${rich(item.trace[0][1])}</p>
+        </div>
+      </div>
+    </section>
+    ${item.id==='for-loop'?diagram('loop-steps'):''}
+    ${learningLab(item.id)}
+    <aside class="exam-tip"><strong>${glyph('aim')} ${optional ? 'تذكّر' : 'في الامتحان'}</strong><p>${rich(item.tip)}</p></aside>
+    <section class="panel lesson-check">
+      <h2 id="check-heading">تأكّد من فهمك</h2>
+      <form id="lesson-check" data-lesson="${item.id}">
+        <fieldset><legend>${rich(prompt)}</legend>${options.map((option, position) => `<label class="choice"><input type="radio" name="lesson-choice" value="${position}" required><span>${rich(option)}</span></label>`).join('')}</fieldset>
+        <button type="submit" class="button button-yellow">تحقّق من إجابتي</button>
+        <p id="lesson-feedback" class="feedback" role="status">${progress.completed.includes(item.id) ? 'الدرس مكتمل.' : ''}</p>
+      </form>
+    </section>
+    ${connections.length ? `<details class="panel related"><summary>حلّ أسئلة الامتحانات المرتبطة بهذا الدرس <span>(${connections.length})</span></summary><ul>${connections.map(({paper, question, position}) => `<li><a href="${questionLink(paper.id, position + 1)}">${paper.name} · ${question.group} <bdi>${question.number}</bdi> · ص ${question.page}</a></li>`).join('')}</ul></details>` : ''}
+    <details class="panel related"><summary>مصادر الدرس</summary><ul>${item.sources.map(n => `<li>${bookChapters[n]} · الملف ${n}</li>`).join("")}</ul><a href="#sources">دليل المصادر والموضوعات</a></details>
+    <div class="lesson-nav actions">${index > 0 ? link(lessonLink(path[index - 1].id),'الدرس السابق','outline','→') : ''}${index + 1 < path.length ? link(lessonLink(path[index + 1].id),'الدرس التالي','yellow') : link('#exams','حلّ امتحانًا','yellow')}</div>
+    </div>
+  </article>`;
+}
+
+function practicePage() {
+  const questions = examIndex.get(practice.id);
+  const draft = progress.drafts.practice;
+  return `<section class="section subpage practice-landing">
+    ${sectionHead('تقن 107 / اختبر', 'الاختبار التجريبي', `${questions.length} سؤالًا · ${totalMarks(questions)} درجة`)}
+    <p>اختبر فهمك، ثم ارجع إلى الدروس التي تحتاج إلى مراجعتها.</p>
+    <div class="actions">${link(questionLink(practice.id,draft?.position ?? 1),draft ? 'استأنف الاختبار' : 'ابدأ الاختبار','yellow')}</div>
+    ${progress.drafts.focus?link(questionLink('focus',progress.drafts.focus.position),'أكمل التدريب المركّز','outline'):''}
+    <div class="panel practice-instructions"><h2>${uiIcon('info',22)} تعليمات الاختبار</h2>
+      <ul><li><strong>راجع قبل التسليم</strong><span>عدّل إجاباتك وعلّم الأسئلة للرجوع إليها.</span></li>
+      <li><strong>الحلول بعد التسليم</strong><span>تظهر الدرجة والتفسير ورابط الدرس بعد تأكيد التسليم.</span></li>
+      <li><strong>تابع على هذا الجهاز</strong><span>يحفظ المتصفح مسودتك لتعود وتكملها.</span></li>
+      <li><strong>خذ وقتك</strong><span>أكمل التدريب بالسرعة التي تناسبك.</span></li></ul>
+    </div>
+  </section>`;
+}
+
+function getDraft(id) {
+  return progress.drafts[id] ??= {version:2, answers: {}, flags: [], position: 1};
+}
+
+function resultList() {
+  if (!progress.history.length) return `<div class="section subpage empty-results">
+    <span class="empty-icon" aria-hidden="true">${uiIcon("goal",24)}</span>
+    ${sectionHead('تقن 107 / النتائج','نتيجتك تبدأ بمحاولة.', 'تظهر درجاتك والدروس التي تحتاج إلى مراجعة بعد تسليم اختبار أو ورقة امتحان.')}
+    <div class="actions">${link('#practice','اختبر مستواك','yellow')}${link('#catalog','راجع الدروس','soft','')}</div>
+    </div>`;
+  const latest=progress.history[0];
+  const report=summarize(questionsFor(latest.paper,latest),latest.answers);
+  return `<div class="section subpage results-hub">${sectionHead('03 / النتائج','نتائجك.')}
+    <h2 class="latest-title">آخر محاولة · ${paperById(latest.paper).name}</h2>
+    ${resultSummary(latest,report,true)}
+    ${studyPlan(report)}
+    ${progress.drafts.focus?link(questionLink('focus',progress.drafts.focus.position),'أكمل التدريب المركّز','yellow'):''}
+    <h2 class="history-title">سجل المحاولات</h2>
+    <div class="catalog">${progress.history.map(attempt => {
+      const paper = paperById(attempt.paper);
+      const {points, max, percent} = summarize(questionsFor(paper.id,attempt), attempt.answers);
+      const date = new Intl.DateTimeFormat('ar-BH', {dateStyle:'medium',timeStyle:'short'}).format(new Date(attempt.date));
+      return `<a class="result-row panel" href="#result/${attempt.id}"><span><strong>${paper.name}</strong><small>${date}</small></span><bdi>${points}/${max} · ${percent}%</bdi><span aria-hidden="true">←</span></a>`;
+    }).join('')}</div>
+  </div>`;
+}
+
+function correction(item, response) {
+  if (!item.fields) return `<p><strong>إجابتك</strong></p>${response ? output(response) : '<p>بدون إجابة</p>'}
+    <p><strong>الإجابة الصحيحة</strong></p>${output(item.answer)}`;
+  return valueTable(['الفراغ','إجابتك','الصواب','الحالة'],item.fields.map((field,index) => {
+    const word = normalizeAnswer(response?.[index]);
+    const accepted = [field.word, ...(field.alternatives ?? [])].includes(word);
+    return [index+1, escapeHTML(word) || 'فارغ', escapeHTML(field.word), statusDisc(accepted)+(accepted?' صحيح':' راجع')];
+  }));
+}
+
+function resultPage(attempt) {
+  const paper = paperById(attempt.paper);
+  const {items, points, max, percent, topics} = summarize(questionsFor(paper.id,attempt), attempt.answers);
+  const focus = [...topics].filter(([, value]) => value.points < value.max)
+    .sort(([, a], [, b]) => a.points / a.max - b.points / b.max).slice(0, 3);
+  return `<article class="section subpage result-page">${sectionHead('03 / النتائج',paper.name)}
+    ${resultSummary(attempt,{items,points,max,percent})}
+    ${studyPlan({topics,items})}
+    <div class="review-heading"><h2>راجع إجاباتك</h2>
+    ${focus.length ? '<button type="button" class="button button-outline" data-errors aria-pressed="false">الأخطاء فقط</button>' : ''}</div>
+    <div class="review-list">${items.map(({item, response, points}) => `<details class="panel review-item" data-correct="${points === item.marks}">
+      <summary><bdi>${item.number}</bdi><strong>${papers.includes(paper)?item.group:lessonIndex.get(item.lessonId).title}</strong><span class="score ${points === item.marks ? 'full' : ''}">${statusDisc(points===item.marks)}<bdi>${roundMarks(points)} / ${item.marks}</bdi></span></summary>
+      <p>${rich(item.prompt)}</p>${codeBlock(item.fields ? numberedBlanks(item.code) : item.code)}
+      ${correction(item,response)}<p class="reason">${rich(item.explain)}</p>
+      ${item.solution ? codeBlock(item.solution,'الكود المصحّح') : ''}
+      <div class="review-links"><a href="${lessonLink(item.lessonId)}">راجع درس ${lessonIndex.get(item.lessonId).title}</a>
+        ${item.page ? `<a href="#sheet/${paper.id}/${item.page}">ورقة السؤال · ص ${item.page} ←</a>` : ""}</div></details>`).join("")}</div>
+    <div class="actions lesson-nav">${paper.id==='focus'?link('#practice','الاختبار الكامل','yellow'):link(questionLink(paper.id, progress.drafts[paper.id]?.position ?? 1),'حاول مرة أخرى','yellow')}${link('#results','سجل النتائج','outline')}</div>
+  </article>`;
+}
+
+function sourcesPage() {
+  return `<article class="section subpage">${sectionHead('تقن 107','المصادر.', 'تتبع الشروح دروس الفصل الأول في الكتاب الإلكتروني. التمارين التدريبية من إعداد المذكرة.')}
+    <section class="panel related"><h2>الكتاب الإلكتروني وملحقاته</h2><ol>${Object.entries(bookChapters).map(([n,title]) => `<li value="${n}"><strong>${title}</strong> · ${lessons.filter(l=>l.sources.includes(Number(n))).map(l=>`<a href="${lessonLink(l.id)}">${l.title}</a>`).join("، ")}</li>`).join("")}</ol></section>
+    <section class="panel related"><h2>امتحانات 2025 / 2026</h2><p>تتبع الأسئلة ترتيب الورقتين. تستند الشروح إلى نموذجي الإجابة مع توضيح أثر كل خطوة في بايثون.</p><ul>${papers.map(paper => `<li><a href="#exams/${paper.id}">${paper.name}</a> · <a href="#sheet/${paper.id}">تصفّح الأسئلة</a></li>`).join("")}</ul></section>
+    <section class="panel related"><h2>مذكرة تقن 107</h2><div class="actions"><button type="button" class="button button-outline" data-edition="booklet" aria-haspopup="dialog">المذكرة مع الحلول ${bookLock}</button><button type="button" class="button button-outline" data-edition="practice" aria-haspopup="dialog">نسخة التدريب ${bookLock}</button></div></section>
+  </article>`;
+}
+
+let route;
+let lastView='#home',returnFromVideo='#home',pendingNotice='';
+updateBadges();
+let view;
+
+function closeMenu() {
+  nav.removeAttribute('data-open');
+  menu.setAttribute('aria-expanded', 'false');
+}
+
+function updateHeader() {
+  const resume = document.getElementById('resume');
+  resume.href = startLink();
+  resume.firstChild.textContent = startLabel() + ' ';
+  const current = {lesson:'#catalog', paper:!papers.includes(view?.paper) ? '#practice' : '#exams', result:'#results'}[route] ?? '#' + route;
+  for (const anchor of nav.querySelectorAll('a')) {
+    if (anchor.getAttribute('href') === current) anchor.setAttribute('aria-current', 'page');
+    else anchor.removeAttribute('aria-current');
+  }
+}
+
+let stopLearning=()=>{};
+function render(focus = false) {
+  clearInvites();
+  resolveAlias();
+  const [path, id, rawPosition] = (location.hash.slice(1) || 'home').split('/');
+  if (path === 'main') { main.focus(); return; }
+  stopLearning();
+  if(path==='lessons'&&route!=='lessons')returnFromVideo=lastView;
+  route = path;
+  document.body.dataset.view = path;
+  view = null;
+  let markup;
+  if (path === 'home') markup = home();
+  if (path === 'catalog') markup = catalog(id,false);
+  if (path === 'lessons') markup = videoPage(returnFromVideo);
+  if (path === 'exams') markup = examOverview(id);
+  if (path === 'practice') markup = practicePage();
+  if (path === 'sheet' && papers.some(p=>p.id===id)) markup=sheetView(paperById(id),rawPosition);
+  if (path === 'results') {
+    view={attempt:progress.history[0]};
+    markup=resultList();
+  }
+  if (path === 'sources') markup = sourcesPage();
+  if (path === 'lesson' && lessonIndex.has(id)) {
+    view = {item: lessonIndex.get(id)};
+    if(!progress.visited.includes(id))progress.visited.push(id);
+    if(progress.last!==id){progress.last=id;save();}
+    markup = lessonPage(view.item);
+  }
+  if (path === 'paper' && paperById(id)) {
+    const paper = paperById(id);
+    const questions=questionsFor(id,progress.drafts[id]);
+    if(!questions.length){location.replace('#practice');return;}
+    const position = /^\d+$/.test(rawPosition??'') ? Math.max(1,Math.min(questions.length,Number(rawPosition))) : 1;
+    view = {paper,position,question:questions[position-1]};
+    markup = paperPage(paper,position);
+  }
+  if (path === 'result') {
+    const attempt = progress.history.find(item => item.id === id);
+    view={attempt:attempt??progress.history[0]};
+    markup = attempt ? resultPage(attempt) : resultList();
+  }
+  if (!markup) {
+    markup = `<section class="section subpage">${sectionHead('تقن 107','الصفحة غير موجودة.')}${link('#home','العودة للرئيسية','yellow')}</section>`;
+  }
+  lastView=markup && ['catalog','home','exams','practice','paper','lesson','result','results','sources','sheet'].includes(path)?location.hash||'#home':'#home';
+  const paperView=path==='paper';
+  const paperRoute=papers.includes(view?.paper)?'exams':'practice';
+  const current=paperView?paperRoute:path==='sheet'?'exams':path;
+  const label={catalog:'الفهرس',lesson:'الفهرس',exams:'أوراق الأسئلة',practice:'اختبر نفسك',results:'النتائج',result:'النتائج',sources:'المصادر'}[current];
+  const parent=paperView?'#'+paperRoute:path==='lesson'?'#catalog':path==='result'?'#results':'';
+  main.innerHTML=(label?trail(label,parent):'')+markup;
+  stopLearning=view?.item ? mountExecution(view.item) : mountLessonPreviews();
+  if(path==='lessons'){
+    const library=videoLibrary.mount(document.getElementById('tgn-video-library'),videoLibrary,id);
+    const stopPreviews=stopLearning;
+    stopLearning=()=>{library.destroy();stopPreviews();};
+  }
+  hideNotice();
+  if(pendingNotice){notifyStudent(pendingNotice);pendingNotice='';}
+  if (path === 'home') scheduleInvites();
+  closeMenu();
+  updateHeader();
+  if (view?.paper) updateAssessment();
+  const title = main.querySelector('h1');
+  document.title = path === 'home' ? 'تقن 107 | البرمجة بلغة البايثون' : title.textContent + ' | تقن 107';
+  if (focus) {
+    title.setAttribute('tabindex', '-1');
+    title.focus({preventScroll: true});
+    window.scrollTo(0, 0);
+    if(path==='catalog' && id)document.querySelector('.unit-row[data-open], .course-index > details[open]')?.scrollIntoView({block:'start'});
+    if(path==='paper' && rawPosition && +rawPosition>1 && innerWidth<821)document.querySelector('.question-panel')?.scrollIntoView({block:'start'});
+  }
+}
+
+function confirmAction(title, message, label, action, review='') {
+  document.getElementById('dialog-title').textContent = title;
+  document.getElementById('dialog-description').textContent = message;
+  document.getElementById('dialog-confirm').textContent = label;
+  const reviewPanel=document.getElementById('submission-review');
+  reviewPanel.innerHTML=review;
+  dialog.returnValue = 'cancel';
+  dialog.addEventListener('close', () => {
+    reviewPanel.replaceChildren();
+    if (dialog.returnValue === 'confirm') action();
+  }, {once:true});
+  dialog.showModal();
+}
+document.getElementById('submission-review').addEventListener('click',event=>{
+  const anchor=event.target.closest('a');
+  if(!anchor)return;
+  dialog.close('cancel');
+  if(anchor.hash===location.hash){
+    event.preventDefault();
+    main.querySelector('.question-panel').scrollIntoView({block:'start'});
+    main.querySelector('#assessment-form input,#assessment-form textarea')?.focus({preventScroll:true});
+  }
+});
+
+let noticeTimer, noticeOrigin;
+const notice = document.getElementById('notice');
+function hideNotice() {
+  clearTimeout(noticeTimer);
+  if (notice.contains(document.activeElement) && noticeOrigin?.isConnected) noticeOrigin.focus({preventScroll:true});
+  notice.hidden = true;
+  notice.querySelector('p').textContent = '';
+}
+notice.querySelector('button').addEventListener('click',hideNotice);
+function notifyStudent(message) {
+  noticeOrigin = document.activeElement;
+  clearTimeout(noticeTimer);
+  notice.hidden = false;
+  notice.querySelector('p').textContent = message;
+  noticeTimer = setTimeout(hideNotice,3500);
+}
+
+async function copyExample(button) {
+  const code = button.closest('figure').querySelector('code');
+  try {
+    await navigator.clipboard.writeText(code.textContent);
+    notifyStudent('نُسخ الكود');
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(code);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    notifyStudent('حُدّد الكود. استخدم أمر النسخ في جهازك.');
+  }
+}
+
+menu.addEventListener('click', () => {
+  const open = !nav.hasAttribute('data-open');
+  nav.toggleAttribute('data-open', open);
+  menu.setAttribute('aria-expanded', String(open));
+});
+document.addEventListener('keydown', event => {
+  if(document.querySelector('#booklet-access[open],#booklet-reader[open]')) return;
+  if(event.key==='Escape'&&!dialog.open){
+    if(route==='lessons'&&!nav.hasAttribute('data-open')&&!document.fullscreenElement&&document.getElementById('lesson-preview')?.hidden) location.hash=returnFromVideo;
+    hideNotice();
+  }
+  if (event.key === 'Escape' && nav.hasAttribute('data-open')) { closeMenu(); menu.focus(); }
+});
+document.querySelector('.skip').addEventListener('click', event => { event.preventDefault(); main.focus(); });
+document.getElementById('reset').addEventListener('click', () => confirmAction('إعادة ضبط التقدّم', 'سيُحذف تقدّم الدروس والمشاهدة والاختبارات ونتائج المحاولات من هذا الجهاز.', 'احذف التقدّم', () => {
+  // Flush playback before clearing storage, so the old video position cannot return on navigation.
+  stopLearning();
+  stopLearning=()=>{};
+  progress = newProgress();
+  try{localStorage.removeItem(videoLibrary.key);}catch{}
+  try{for (const edition of ['booklet','practice']) localStorage.removeItem(`tgn107-new.${edition}.reading.v1`);}catch{}
+  save();
+  location.hash === '#home' ? render(true) : location.hash = '#home';
+}));
+
+main.addEventListener('submit', event => {
+  event.preventDefault();
+  if (event.target.id !== 'lesson-check') return;
+  const selected = new FormData(event.target).get('lesson-choice');
+  if (selected === null) return;
+  const item = lessonIndex.get(event.target.dataset.lesson);
+  const [,, correct, explanation] = item.check;
+  const pass = Number(selected) === correct;
+  const feedback = document.getElementById('lesson-feedback');
+  feedback.innerHTML = statusDisc(pass)+`<span><strong>${pass ? 'أحسنت، إجابة صحيحة.' : 'لنراجع الفكرة معًا.'}</strong> ${rich(explanation)}</span>`;
+  feedback.dataset.pass = String(pass);
+  if (pass && !progress.completed.includes(item.id)) {
+    progress.completed.push(item.id);
+    const unlocked=updateBadges();
+    save();
+    updateHeader();
+    const unit = unitState(item.unit);
+    const finishedUnit = !supportIds.has(item.id) && unit.completed === unit.list.length;
+    notifyStudent(unlocked.length?'إنجاز جديد · '+unlocked.join('، '):finishedUnit ? '✓ أنجزت وحدة ' + units.find(([id]) => id === item.unit)[1] : '✓ أكملت درس ' + item.title);
+  }
+});
+
+main.addEventListener('input', event => {
+  if (event.target.name === 'lesson-choice') {
+    const feedback = document.getElementById('lesson-feedback');
+    feedback.textContent = '';
+    delete feedback.dataset.pass;
+  }
+  const controls = event.target.closest('[data-lab]');
+  if (controls) updateLab(controls);
+  if (!view?.paper || !event.target.closest('#assessment-form')) return;
+  const {question, paper} = view;
+  const draft = getDraft(paper.id);
+  if (event.target.name === 'assessment-choice') draft.answers[question.id] = question.options[Number(event.target.value)];
+  if (event.target.name === 'written') draft.answers[question.id] = event.target.value;
+  if ('answerField' in event.target.dataset) {
+    const answers = draft.answers[question.id] ??= question.fields.map(() => '');
+    answers[Number(event.target.dataset.answerField)] = event.target.value;
+  }
+  save();
+  updateAssessment();
+});
+
+main.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  const activeSection = button?.dataset.jump ?? (event.target.closest('.lesson-example,[data-lab]')?'example-heading':event.target.closest('.lesson-check')?'check-heading':'');
+  if (activeSection && view?.item) {
+    for(const step of main.querySelectorAll('[data-jump]')){
+      if(step.dataset.jump===activeSection) step.setAttribute('aria-current','step');
+      else step.removeAttribute('aria-current');
+    }
+  }
+  if(!button){
+    const sameLink=event.target.closest('a');
+    if(view?.paper&&sameLink?.hash===location.hash){
+      main.querySelector('.question-panel').scrollIntoView({block:'start'});
+      main.querySelector('#assessment-form input, #assessment-form textarea')?.focus({preventScroll:true});
+    }
+    return;
+  }
+  if(button.classList.contains('row-expand')){
+    const open=button.getAttribute('aria-expanded')==='false';
+    button.setAttribute('aria-expanded',String(open));
+    button.closest('.unit-row').toggleAttribute('data-open',open);
+    document.getElementById(button.getAttribute('aria-controls')).hidden=!open;
+    return;
+  }
+  if('focus' in button.dataset && view?.attempt)return beginFocused(view.attempt);
+  if('review' in button.dataset){
+    const toggle=main.querySelector('[data-errors]');
+    if(toggle?.getAttribute('aria-pressed')==='false')toggle.click();
+    const first=main.querySelector('.review-item:not([hidden])');
+    if(first){first.open=true;first.querySelector('summary').focus({preventScroll:true});first.scrollIntoView({block:'start'});}
+    return;
+  }
+  if ('copy' in button.dataset) return copyExample(button);
+  if ('dismiss' in button.dataset) {
+    progress.dismissed.push(button.dataset.dismiss);
+    const stack = button.closest('.invites');
+    button.parentElement.remove();
+    if (!stack.childElementCount) {
+      clearInvites();
+      document.querySelector('.brand').focus({preventScroll:true});
+    }
+    else stack.querySelector('button').focus({preventScroll:true});
+    save();
+    return;
+  }
+  if ('errors' in button.dataset) {
+    const filter = button.getAttribute('aria-pressed') === 'false';
+    button.setAttribute('aria-pressed',String(filter));
+    button.textContent = filter ? 'عرض الكل' : 'الأخطاء فقط';
+    main.querySelectorAll('[data-correct="true"]').forEach(item => { item.hidden = filter; });
+  }
+  if ('jump' in button.dataset) {
+    const heading = document.getElementById(button.dataset.jump);
+    heading.tabIndex = -1;
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:'start'});
+  }
+  if ('demo' in button.dataset || 'step' in button.dataset) {
+    const mode = button.dataset.demo;
+    button.parentElement.querySelectorAll('button').forEach(control => control.setAttribute('aria-pressed', String(control === button)));
+    if (mode) {
+      button.closest('.teaser-demo').dataset.mode = mode;
+      document.getElementById('demo-output').innerHTML = demoContent(mode);
+    }
+    else document.getElementById('step-content').innerHTML = rich(view.item.trace[Number(button.dataset.step)][1]);
+  }
+  if (!view?.paper) return;
+  const {question, paper} = view;
+  const draft = getDraft(paper.id);
+  if('map' in button.dataset){
+    const map=document.getElementById('question-map');
+    map.hidden=!map.hidden;
+    button.setAttribute('aria-expanded',String(!map.hidden));
+    return;
+  }
+  if('restart' in button.dataset){
+    confirmAction('بدء محاولة جديدة','ستُمسح إجابات هذه المحاولة وعلاماتها فقط. تبقى نتائجك السابقة محفوظة.','ابدأ من جديد',()=>{
+      if(progress.drafts[paper.id]!==draft)return;
+      progress.drafts[paper.id]={version:2,answers:{},flags:[],position:1,...(draft.questionIds?{questionIds:draft.questionIds}:{})};
+      save();
+      const first=questionLink(paper.id,1);
+      if(location.hash===first)render(true);else location.hash=first;
+    });
+    return;
+  }
+  if (button.id === 'flag-question') {
+    const flagged = draft.flags.includes(question.id);
+    draft.flags = flagged ? draft.flags.filter(id => id !== question.id) : [...draft.flags, question.id];
+    button.setAttribute('aria-pressed', String(!flagged));
+    button.innerHTML=flagText(!flagged);
+    save();
+    updateAssessment();
+  }
+  if ('submit' in button.dataset) {
+    const remaining = questionsFor(paper.id,draft).filter(item => !responded(item, draft.answers[item.id])).length;
+    const warnings=remaining?`غير مكتمل (${remaining}). `:'';
+    const flags=draft.flags.length?`للمراجعة (${draft.flags.length}). `:'';
+    confirmAction('تسليم الإجابات', warnings + flags + 'بعد التسليم تظهر الدرجة والحلول.', 'سلّم الآن', () => {
+      const id = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      if (progress.drafts[paper.id] !== draft) return;
+      progress.history.unshift({id,paper:paper.id,version:draft.version,date:new Date().toISOString(),answers:draft.answers,
+        ...(draft.questionIds?{questionIds:draft.questionIds}:{})});
+      const unlocked=updateBadges();
+      if(unlocked.length)pendingNotice='إنجاز جديد · '+unlocked.join('، ');
+      progress.history = progress.history.slice(0, 60);
+      delete progress.drafts[paper.id];
+      save();
+      location.hash = '#result/' + id;
+    },submissionReview(paper,draft));
+  }
+});
+
+window.addEventListener('hashchange', () => render(true));
+render();
