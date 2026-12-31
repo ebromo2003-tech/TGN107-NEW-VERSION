@@ -27,17 +27,34 @@ function pairsLab(){
  return `<div class="sandbox panel"><label>كوّن أزواجًا من <bdi data-number>9</bdi> عناصر<input type="range" min="0" max="16" value="9" dir="ltr" data-pairs></label><div class="pairs" dir="ltr">${balls(9)}</div><output dir="ltr">9 // 2 = 4  ·  9 % 2 = 1</output><strong>فردي</strong></div>`
 }
 function balls(n){return '<i>● ●</i>'.repeat(Math.floor(n/2))+(n%2?'<i class="odd">●</i>':'')}
+function inputResults(v){
+ return `"${v}" + "2" → "${v}2"\nint("${v}") + 2 → ${Number(v)+2}\n"${v}" * 2 → "${v+v}"\nint("${v}") * 2 → ${2*Number(v)}`;
+}
 function inputLab(){
- return `<section class="sandbox panel"><h2>ما الفرق الذي يصنعه التحويل؟</h2><label>أدخل أرقامًا مثل 07<input dir="ltr" type="text" maxlength="6" inputmode="numeric" value="07" data-txt></label><output dir="ltr">"07" * 2 → "0707"\nint("07") * 2 → 14</output></section>`
+ return `<section class="sandbox panel"><h2>متى يكون الجمع وصلًا للنصوص؟</h2><label>أدخل أرقامًا مثل 07<input dir="ltr" type="text" maxlength="6" inputmode="numeric" value="07" data-txt></label><output dir="ltr">${inputResults('07')}</output><p>يصل الجمع نصّين ويكرّر الضرب النصّ. بعد التحويل إلى عدد تصبح العمليتان حسابيّتين.</p></section>`;
+}
+const dividends=[-22,22,-20,-9];
+function floorResult(n){
+ const d=n===-9?2:5, x=n/d;
+ return `<output dir="ltr">${n} / ${d} → ${x.toFixed(1)}\n${n} // ${d} → ${Math.floor(x)}</output>
+   ${floorLine(n,d)}<p>${Number.isInteger(x)?'الناتج صحيح أصلًا، فتبقى قيمته كما هي.':`على خطّ الأعداد، تحرّك من <bdi dir="ltr">${x}</bdi> إلى أوّل عدد صحيح على اليسار، وهو <bdi dir="ltr">${Math.floor(x)}</bdi>.`}</p>`;
+}
+function floorLab(){
+ return `<section class="sandbox panel floor-lab"><h2>إلى أين تتّجه القسمة الأرضية؟</h2>
+  <p>اختر مثالًا. تأخذ <bdi dir="ltr">//</bdi> دائمًا أكبر عدد صحيح لا يتجاوز ناتج القسمة.</p>
+  <div class="round-picks" dir="ltr" role="group" aria-label="اختر عملية القسمة">${dividends.map((n,i)=>`<button type="button" data-floor="${i}" aria-pressed="${!i}">${n} / ${n===-9?2:5}</button>`).join('')}</div>
+  <div class="floor-result" aria-live="polite" aria-atomic="true">${floorResult(dividends[0])}</div></section>`;
 }
 const rounding=[[14.5,14],[15.5,16],[4.5,4],[5.5,6],[1.9,2]];
 function roundingLab(){return `<section class="sandbox panel"><h2>أيّ جار أقرب؟</h2><div class="round-picks" dir="ltr">${rounding.map(([x],i)=>`<button type="button" data-round="${i}" aria-pressed="${!i}">${x}</button>`).join('')}</div><output dir="ltr">round(14.5) → 14</output><p>الجاران متساويان في البعد، فنختار الزوجي.</p></section>`}
 if(document.getElementById('main')){
  document.addEventListener('click',e=>{
- const b=e.target.closest('button[data-round],button[data-index]');if(!b)return;
+ const b=e.target.closest('button[data-round],button[data-index],button[data-floor]');if(!b)return;
  const root=b.closest('.sandbox'),buttons=[...b.parentElement.children];
  buttons.forEach(x=>x.setAttribute('aria-pressed',x===b));
- if(b.hasAttribute('data-index')){
+ if(b.hasAttribute('data-floor')){
+   root.querySelector('.floor-result').innerHTML=floorResult(dividends[b.dataset.floor]);
+ }else if(b.hasAttribute('data-index')){
  const name=buttons.length===4?'a':'s',i=buttons.indexOf(b);
  root.querySelector('output').textContent=`${name}[${i}] = ${name}[${i-buttons.length}] → ${b.querySelector('b').textContent}`
  }else{
@@ -55,7 +72,7 @@ if(document.getElementById('main')){
  root.querySelector('strong').textContent=n%2?'فردي':'زوجي';
  }else if(t.hasAttribute('data-txt')){
  const v=t.value.replace(/[٠-٩۰-۹]/g,x=>String(x.charCodeAt(0)&15));
- root.querySelector('output').textContent=/^\d+$/.test(v)?`"${v}" * 2 → "${v+v}"\nint("${v}") * 2 → ${2*Number(v)}`:'أدخل من رقم واحد إلى ستة أرقام.';
+ root.querySelector('output').textContent=/^\d+$/.test(v)?inputResults(v):'أدخل من رقم واحد إلى ستة أرقام.';
  }
  });
 }

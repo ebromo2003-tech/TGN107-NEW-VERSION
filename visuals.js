@@ -35,9 +35,23 @@ const typeCards = [
   ['int','123','عدد صحيح','20'],['float','0.0','عدد عشري','3.5'],['str','“ ”','نص','"05"'],['bool','◉','قيمة منطقية','True'],['list','[ ]','قائمة','[2, 4]'],
 ];
 const operations = [
-  ['+','جمع','10 + 5',15],['−','طرح','10 - 5',5],['*','ضرب','10 * 2',20],
+  ['+','جمع','2 + 3',5],['−','طرح','10 - 5',5],['*','ضرب','2 * 3',6],
   ['/','قسمة','9 / 2','4.5'],['//','قسمة أرضية','9 // 2',4],['%','باقي القسمة','9 % 2',1],
+  ['**','رفع إلى أُسّ','2 ** 3',8],['+','وصل نصّين','"2" + "3"','"23"'],['*','تكرار نصّ','"2" * 3','"222"'],
 ];
+// Both A4 and the web lesson use the same positions. Show an exact quotient once.
+function floorLine(numerator, divisor) {
+  const value=numerator/divisor, lower=Math.floor(value);
+  const exact=Number.isInteger(value);
+  const start=exact?lower-1:lower;
+  const end=lower+1;
+  const at=100*(value-start)/(end-start);
+  const tick=(n,cls)=>`<span class="${cls}">${n}</span>`;
+  return `<div class="floor-line ${exact?'whole':''}" dir="ltr" style="--point:${at}%" role="img" aria-label="ناتج القسمة ${value}، والقسمة الأرضية ${lower}">
+    <span class="floor-axis"><i></i></span>
+    ${tick(start,'axis-start') + tick(value,'axis-value') + tick(end,'axis-end')}
+  </div>`;
+}
 // All illustrations are vector paths shared by the browser and A4 layouts.
 const glyphs = {
   aim:'M21 12a9 9 0 1 1-9-9 M17 12a5 5 0 1 1-5-5 M12 12l7-7 M17 7V4l3-3v3h3l-3 3Z',
@@ -59,7 +73,7 @@ const glyph = name => `<svg viewBox="0 0 24 24" class="glyph" focusable="false" 
 const focusTopics = {
   start:['تشغيل البرنامج','قراءة الناتج'],algorithm:['المدخلات والمعالجة','المخرجات'],flow:['رمز القرار','مسار نعم أو لا'],
   syntax:['رأس الكتلة','المسافات البادئة'],types:['نوع القيمة','علامات الاقتباس'],io:['تحويل النص','صيغة الطباعة'],
-  operators:['ترتيب العمليات','القسمة والباقي'],numeric:['التقريب','التحويل إلى عدد صحيح'],lists:['الفهرس والقيمة','تغيّر القائمة'],
+  operators:['القسمة الأرضية','الأُسّ','العمليات على النصوص'],numeric:['التقريب','التحويل إلى عدد صحيح'],lists:['الفهرس والقيمة','تغيّر القائمة'],
   'simple-if':['حدّ المساواة','السطر خارج الشرط'],'if-else':['أيّ فرع يعمل؟','القيمة بعد الفرع'],
   'for-loop':['بداية النطاق ونهايته','عدد الدورات والمجموع'],powers:['الأساس والأسّ','ترتيب الحساب'],parity:['الأزواج','الباقي'],indexing:['العدّ من الطرفين','أول تطابق'],trace:['العدّاد','المجموع'],errors:['موضع الخطأ','التصحيح واختباره'],
   review:['الأمانة في التعلّم','حماية بياناتك'],digital:['الأمانة في التعلّم','حماية بياناتك'],
@@ -91,7 +105,7 @@ function diagram(id) {
     case 'types':
       return `<div class="type-cards">${typeCards.map(([type,symbol,name,value]) => `<div><bdi>${type}</bdi><strong dir="ltr">${symbol}</strong><span>${name}</span><code>${value}</code></div>`).join('')}</div>`;
     case 'operators':
-      return `<div class="operations">${operations.map(([symbol,label,expression,result]) => `<div><b>${label}</b><bdi>${symbol}</bdi><code dir="ltr">${expression} = <strong>${result}</strong></code></div>`).join('')}</div>`;
+      return `<div class="operations">${operations.map(([symbol,label,expression,result]) => `<div><b>${label}</b><bdi dir="ltr">${symbol}</bdi><code dir="ltr">${expression} → <strong>${result}</strong></code></div>`).join('')}</div>`;
     case 'indexing':
     case 'lists':return positionMap(id);
     case 'parity':return pairsLab();

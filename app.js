@@ -171,6 +171,7 @@ const flowVisual = `<figure class="flow-visual" aria-label="خريطة قرار 
 function learningLab(id) {
   if(id==='lists')return listLab();
   if(id==='io')return inputLab();
+  if(id==='operators')return floorLab();
   if(id==='numeric')return roundingLab();
   if(id==='trace')return loopDemo();
   if(id==='for-loop') return `<section class="panel learning-lab"><h2>ابنِ النطاق</h2>

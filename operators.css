@@ -1,0 +1,65 @@
+/* Mathematical notation always reads from left to right inside the Arabic lesson. */
+.floor-line{direction:ltr;position:relative;width:100%;height:3.1em;margin-inline:auto;color:#174669;font:700 1em/1.2 Consolas,monospace}
+.floor-axis{height:.16em;position:absolute;inset:.58em 9% auto;background:#81adc0;border-radius:1em}
+.floor-axis::before,.floor-axis::after{content:"";position:absolute;top:50%;transform:translate(-50%,-50%);width:.74em;aspect-ratio:1;background:#fff;border:.17em solid #51778e;border-radius:50%;box-sizing:border-box}
+.floor-axis::before{left:0;background:#00755e;border-color:#00755e}
+.floor-axis::after{left:100%}
+.floor-axis i{position:absolute;left:3.5%;right:calc(100% - var(--point));height:100%;background:#00755e}
+.floor-axis i::before{content:"";position:absolute;top:50%;left:0;transform:translateY(-50%);border:.32em solid transparent;border-left:none;border-right:.6em solid #00755e}
+.floor-axis i::after,.whole .floor-axis::before{content:"";position:absolute;top:50%;right:0;transform:translate(50%,-50%);width:.74em;aspect-ratio:1;border:.13em solid #b37907;background:#ffce53;border-radius:50%;box-sizing:border-box}
+.whole .floor-axis::before{right:50%;left:auto;background:#00755e;border-color:#00755e}
+.whole .floor-axis i{left:0;right:auto;width:.74em;height:.74em;transform:translate(-50%,-40%);background:white;border:.17em solid #51778e;border-radius:50%}
+.whole .floor-axis i::before,.whole .floor-axis i::after{content:none}
+.floor-line>span:not(.floor-axis){position:absolute;top:1.36em;transform:translateX(-50%);padding:.15em .48em;border-radius:.5em}
+.floor-line .axis-start{left:9%}
+.floor-line .axis-end{left:91%}
+.floor-line .axis-value{left:calc(9% + .82 * var(--point));background:#ffe9a6;color:#503700}
+.floor-line:not(.whole) .axis-start,.floor-line.whole .axis-value{background:#00755e;color:white}
+.operations :is(code,bdi){font-variant-ligatures:none;unicode-bidi:isolate;white-space:nowrap}
+.operations>div:nth-child(7){background:#fff7d9;border-color:#efdfa9}
+.operations>div:nth-child(7) bdi{background:#ffdf84;color:#654003}
+.operations>div:nth-child(n+8){background:#e2f6f0;border-color:#bfdfdb}
+.operations>div:nth-child(n+8) bdi{background:#b5e8dc;color:#005849}
+.lesson-page .operations>div{min-width:0}
+.lesson-page .operations code{font-size:.95em}
+.lesson-page .floor-lab .round-picks button{max-width:8.5em;flex:1 1 76px}
+.floor-result{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center;min-width:0}
+.floor-result p{grid-column:1/-1}
+@media(max-width:1120px){
+ .lesson-page .operations>div{grid-template-columns:1fr auto}
+ .lesson-page .operations code{grid-column:1/-1}
+}
+@media(max-width:710px){
+ .floor-result{grid-template-columns:1fr}
+ .lesson-page .operations{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .lesson-page .operations>div:nth-child(7){grid-column:1/-1}
+ .lesson-page .operations code{font-size:clamp(12px,3.25vw,16px);padding:.3em .04em}
+ .lesson-page .operations>div{padding:.45em}
+}
+@media(max-width:369px){
+ .lesson-page .operations{grid-template-columns:1fr}
+ .lesson-page .operations>div{grid-template-columns:1fr auto auto;gap:.24em}
+ .lesson-page .operations code{grid-column:auto;font-size:12px}
+}
+#lesson-operators .operations{gap:1.3mm 2.1mm;margin-bottom:1.55mm}
+#lesson-operators .operations>div{padding:.95mm 1.45mm;gap:.9mm}
+#lesson-operators .operations b{font-size:10.45pt}
+#lesson-operators .operations bdi{font:700 12pt/1.45 Consolas,monospace}
+#lesson-operators .operations code{font-size:10.25pt;padding:.55mm .6mm}
+#lesson-operators .operations>div:nth-child(n+8){padding-inline:1mm;gap:.42mm}
+#lesson-operators .operations>div:nth-child(n+8) code{font-size:10pt;word-spacing:-.07em}
+#lesson-operators .operations>div:nth-child(n+8) b{white-space:nowrap;font-size:10.1pt}
+#lesson-operators .floor-lesson{display:grid;grid-template-columns:1.16fr 1fr;gap:2.6mm;align-items:center;margin-top:1.7mm;padding:1mm 2mm;background:#fff;border-radius:2.8mm}
+.floor-lesson strong{color:#006b5a}
+.floor-lesson p{font-size:10.7pt}
+.floor-lesson bdi{font:700 11pt Consolas,monospace}
+.floor-lesson .floor-line{font-size:10.5pt}
+#lesson-operators .pair{grid-template-columns:1.08fr 1fr;gap:2.5mm}
+#lesson-operators .worked pre{text-align:left;padding-inline:2.8mm}
+#lesson-operators .green figcaption{padding-top:.6mm}
+#lesson-operators .block+.block{margin-top:3.6mm}
+#lesson-io .join-guide{display:grid;grid-template-columns:1fr 1fr;gap:2mm;margin-top:1.8mm}
+.join-guide>div{display:flex;align-items:center;justify-content:space-between;gap:1mm;background:#e0f4ed;color:#065c52;border-radius:3mm;padding:1.2mm 2.1mm}
+.join-guide>div+div{background:#e0effa;color:#074865}
+.join-guide code{background:white;border-radius:1.7mm;padding:.7mm 1.6mm}
+.join-guide code strong{color:#086248}
