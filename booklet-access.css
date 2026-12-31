@@ -133,3 +133,10 @@ html body #booklet-reader .br-page-error p{font-size:14px;margin:0}
   #booklet-reader .br-header,#booklet-reader .br-toolbar{padding-block:4px}
   #booklet-reader .br-footer,#booklet-reader #br-description,#booklet-reader .br-course{display:none}
 }
+
+#booklet-reader .br-marker{position:absolute;z-index:2;pointer-events:none;width:5.8%;height:2.22%;border-radius:999px;box-shadow:0 0 0 2px white,0 0 0 5px #f3b525}
+#booklet-reader .br-page:not([data-ready=true]) .br-marker{visibility:hidden}
+#booklet-reader .br-return{font-size:13px;padding:5px 14px;min-height:36px;border:1px solid #bdd5c8;background:#eff7ef;border-radius:99px;white-space:nowrap}
+#booklet-reader .br-return:hover{background:#dcedde}
+#booklet-reader .br-footer:has(.br-return:not([hidden])){display:flex;padding-block:4px}
+#booklet-reader .br-footer [hidden]{display:none}

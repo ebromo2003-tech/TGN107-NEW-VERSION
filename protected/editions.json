@@ -1,13 +1,13 @@
 {
   "booklet": {
-    "edition": "c9c24f281ed02907fde86eecc8aa7fe11231a1393554f812ba9f4d9397b3c5de",
-    "sha256": "a0e7b7974ce652d599fa2afe655590386329d2eb9d0444453113afb601e6d826",
+    "edition": "c03d16000a1821a0a1baca92854a295f4fc4633e76039dcfb07d1eecc5dbc8c3",
+    "sha256": "9d0fb6885f7a898222dc22fce767ea2259edd113ccb1b9198c8a033797c6a6f7",
     "pages": 37,
     "links": 220
   },
   "practice": {
-    "edition": "aa6c16fe5c4f7ff157d923b16b23e16c4425e3bcd45238626eec52222b6eb323",
-    "sha256": "e2dce1c2c3bc2f6dd606b13eb1b2f39d827064b816b915824212d2a73b19495c",
+    "edition": "6b7d9ab320fdf986126c9895ec31c3d2f75afb2dd20f0b1fe3f92a596e75aa8d",
+    "sha256": "c2765de21b6a94339524b208a472716c9a437a4a2413cbaa4f67fc14841a4c12",
     "pages": 37,
     "links": 220
   }

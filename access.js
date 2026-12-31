@@ -126,7 +126,7 @@
 
   async function loadReader() {
     if(!reader) {
-      const url = new URL('./booklet-reader.mjs', document.baseURI);
+      const url = new URL('./booklet-reader.mjs?v=107.2', document.baseURI);
       if (attempts++) url.searchParams.set('retry',String(attempts));
       reader = await import(url.href);
     }

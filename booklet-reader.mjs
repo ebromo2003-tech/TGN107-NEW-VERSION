@@ -42,6 +42,16 @@ export async function prepareBooklet({ data, password, sha256, edition, signal }
         const destination = typeof link.dest === "string" ? destinations.get(link.dest) : link.dest;
         if (!destination) return false;
         link.pageNumber = numbers.get(destination[0]?.num);
+        // The index opens the whole paper section. Lesson chips target specific badges.
+        const match = typeof link.dest === "string" && /^\/?(final|second)-(\d+)-(\d+)$/.exec(link.dest);
+        if (match && info !== dimensions[1] && link.pageNumber && destination[1]?.name === "XYZ") {
+          const target = dimensions[link.pageNumber-1];
+          const x = destination[2] / target.width, y = 1 - destination[3] / target.height;
+          if (x >= 0 && x < 1 && y >= 0 && y < 1) {
+            link.question = {id:match[0].replace(/^\//,''), number:match[2]+'.'+match[3],
+              paper:match[1]==='final'?'الفصل الأول':'الدور الثاني', x, y};
+          }
+        }
         return Boolean(link.pageNumber);
       });
     }
@@ -80,6 +90,23 @@ export function openBookletReader(session) {
   if (session.edition === "practice") root.querySelector("#br-title").textContent = "مذكرة التدريب";
   document.body.append(root);
   const viewport = root.querySelector(".br-viewport"), pages = root.querySelector(".br-pages"), items = [...root.querySelectorAll(".br-page")], select = root.querySelector("#br-page-select"), status = root.querySelector(".br-reading-status");
+  const hint = root.querySelector(".br-local-hint");
+  const back = document.createElement("button");
+  back.type = "button";
+  back.className = "br-return";
+  back.hidden = true;
+  hint.after(back);
+  let origin = null, currentQuestion = null;
+  back.addEventListener("click", () => {
+    if (!origin) return;
+    const {number, id, position} = origin;
+    jump(number);
+    const item = items[number-1];
+    viewport.scrollTo({top:item.offsetTop + Math.max(-12, Math.min(position.y*item.clientHeight-viewport.clientHeight*.65,item.clientHeight-viewport.clientHeight+12)),
+      left:item.offsetLeft+position.x*item.clientWidth-viewport.clientWidth*.5,behavior:"instant"});
+    const source = item.querySelector('[data-question="'+id+'"]');
+    (source || viewport).focus({preventScroll:true});
+  });
   root.showModal();
   const writer = () => {
     clearTimeout(saveTimer);
@@ -97,7 +124,9 @@ export function openBookletReader(session) {
     root.querySelector("[data-reader=minus]").disabled = zoom <= 0.75;
     root.querySelector("[data-reader=plus]").disabled = zoom >= 2.5;
     root.querySelector(".br-zoom-label").textContent = Math.round(zoom * 100) + "%";
-    status.textContent = "الصفحة " + page + " من " + session.pdf.numPages;
+    status.textContent = currentQuestion?.page === page
+      ? "سؤال " + currentQuestion.number + " · ص " + page
+      : "الصفحة " + page + " من " + session.pdf.numPages;
   }
   function near() {
     const top = viewport.scrollTop, bottom = top + viewport.clientHeight;
@@ -127,9 +156,13 @@ export function openBookletReader(session) {
         control.type = "button";
         control.dataset.to = link.pageNumber;
         control.title = link.pageNumber === 2 ? "العودة إلى الفهرس" : "الانتقال إلى الصفحة " + link.pageNumber;
+        if (link.question) {
+          control.dataset.question = link.question.id;
+          control.title = link.question.paper + "، سؤال " + link.question.number + "، صفحة " + link.pageNumber;
+        }
         control.addEventListener("click",()=>{
           viewport.focus({preventScroll:true});
-          jump(link.pageNumber);
+          jump(link.pageNumber,link.question,n,{x:(x1+x2)/2/view.width,y:(y1+y2)/2/view.height});
         });
       } else {
         control.href = "#practice";
@@ -206,10 +239,35 @@ export function openBookletReader(session) {
     controls();
     schedule();
   }
-  function jump(n) {
+  function jump(n, question, sourcePage, position) {
     page = Math.max(1, Math.min(session.pdf.numPages, n));
+    const item = items[page-1];
+    root.querySelector(".br-marker")?.remove();
+    currentQuestion = question ? {...question, page} : null;
+    origin = question ? {number:sourcePage, id:question.id, position} : null;
+    hint.hidden = Boolean(question);
+    back.hidden = !question;
+    if (question) {
+      back.textContent = "عودة إلى ص " + sourcePage;
+      const marker = document.createElement("span");
+      marker.className = "br-marker";
+      marker.setAttribute("aria-hidden","true");
+      marker.dataset.id = question.id;
+      marker.style.left = question.x*100 + "%";
+      marker.style.top = question.y*100 + "%";
+      item.append(marker);
+    }
     controls();
-    viewport.scrollTo({ top: Math.max(0, items[page - 1].offsetTop - 16), behavior: "instant" });
+    // Keep the last question on the current page without exposing the following one.
+    const offset = question ? Math.max(0, Math.min(
+      item.offsetHeight * question.y - viewport.clientHeight * .21,
+      item.offsetHeight - viewport.clientHeight + 12
+    )) : 0;
+    const center = item.offsetLeft + item.offsetWidth / 2;
+    const left = question && item.offsetWidth > viewport.clientWidth
+      ? item.offsetLeft + item.offsetWidth * (question.x + .03) : center;
+    viewport.scrollTo({ top: Math.max(0, item.offsetTop + offset - 12),
+      left: Math.max(0, left - viewport.clientWidth / 2), behavior:"instant" });
     writer();
     schedule();
   }
